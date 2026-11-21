@@ -2256,6 +2256,7 @@ PrefabInstance:
     m_RemovedGameObjects:
     - {fileID: 1360251219519571729, guid: 18a16b993cd517c49b14efb9e6616a00, type: 3}
     - {fileID: 4522228446160465779, guid: 18a16b993cd517c49b14efb9e6616a00, type: 3}
+    - {fileID: 1361907649268868354, guid: 18a16b993cd517c49b14efb9e6616a00, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 18a16b993cd517c49b14efb9e6616a00, type: 3}
