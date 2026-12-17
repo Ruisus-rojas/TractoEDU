@@ -14,9 +14,11 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
     private const string DashboardObjectName = "consola";
     private const string DifferentialLockObjectName = "Pedal_de_control_de_bloqueo_de_diferencial";
     private const string ClutchObjectName = "Pedal_Embrague_Principal";
+    private const string AcceleratorObjectName = "Pedal_del_acelerador";
     private const string LeftBrakeObjectName = "Pedal_de_control_del_freno_de_conducción";
     private const string RightBrakeObjectName = "Pedal_de_control_del_freno_de_conducción.001";
     private const float MinimumHitThickness = 0.025f;
+    private const float BrakeHitboxLateralWidth = 0.075f;
 
     private void Start()
     {
@@ -36,17 +38,23 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         RegisterNamedPart(transforms, DashboardObjectName, RegisterDashboard,
             "No se encontró el tablero del modelo nuevo; no se registró.");
         RegisterDashboardComponents(transforms);
-        RegisterNamedPart(transforms, DifferentialLockObjectName, RegisterDifferentialLock,
-            "No se encontró el pedal del bloqueo del diferencial; no se registró.");
         RefineSeatCollider(transforms);
-        RegisterNamedPart(transforms, ClutchObjectName, RegisterClutch,
+        Collider seatCollider = FindSeatCollider(transforms);
+        RegisterNamedPart(transforms, DifferentialLockObjectName,
+            part => RegisterDifferentialLock(part, seatCollider),
+            "No se encontró el pedal del bloqueo del diferencial; no se registró.");
+        RegisterNamedPart(transforms, ClutchObjectName, part => RegisterClutch(part, seatCollider),
             "No se encontró el objeto de modelo del pedal de embrague; no se registró.");
+        RegisterNamedPart(transforms, AcceleratorObjectName, part => RegisterAccelerator(part, seatCollider),
+            "No se encontró el pedal del acelerador; no se registró.");
         RegisterNamedPart(transforms, LeftBrakeObjectName,
-            part => RegisterBrake(part, "Pedal de freno izquierdo"),
+            part => RegisterBrake(part, "Pedal de freno izquierdo", seatCollider),
             "No se encontró el objeto de modelo del pedal de freno izquierdo; no se registró.");
         RegisterNamedPart(transforms, RightBrakeObjectName,
-            part => RegisterBrake(part, "Pedal de freno derecho"),
+            part => RegisterBrake(part, "Pedal de freno derecho", seatCollider),
             "No se encontró el objeto de modelo del pedal de freno derecho; no se registró.");
+        NarrowBrakeHitbox(transforms, LeftBrakeObjectName);
+        NarrowBrakeHitbox(transforms, RightBrakeObjectName);
     }
 
     private static void RegisterNamedPart(Transform[] transforms, string exactName, Action<Transform> register, string missingMessage)
@@ -62,7 +70,7 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         register(part);
     }
 
-    private static void RegisterClutch(Transform part)
+    private static void RegisterClutch(Transform part, Collider interactionOccluder)
     {
         // Asigna al embrague su ficha específica y ajusta la zona seleccionable al pedal.
         Interactable interactable = GetOrAddInteractable(part);
@@ -71,7 +79,23 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         const string utility = "Permite accionar el embrague principal con el pedal.";
         const string usage = "Se pisa para arrancar el motor. Al usarlo, se pisa rápidamente para separar y se levanta lentamente para acoplar; durante la conducción no se deben mantener los pies sobre los pedales.";
         interactable.Configure("Pedal de embrague principal", description, function, utility, usage);
-        FitColliderToVisiblePart(part);
+        interactable.SetInteractionOccluder(interactionOccluder);
+        FitColliderToVisiblePart(part, 0.01f);
+    }
+
+    private static void RegisterAccelerator(Transform part, Collider interactionOccluder)
+    {
+        // La malla del acelerador no tenía ficha ni zona de selección en el modelo nuevo.
+        Interactable interactable = GetOrAddInteractable(part);
+        const string function = "Regular la aceleración del motor mediante el pedal.";
+        const string utility = "Permite al operador ajustar la aceleración desde el puesto de conducción.";
+        const string usage = "Se utiliza cuando el operador necesita modular la aceleración durante la operación. El manual disponible no detalla un procedimiento específico para este pedal.";
+        interactable.Configure("Pedal del acelerador",
+            "El modelo identifica esta pieza como el pedal del acelerador.\n\nFunción: " + function +
+            "\n\nUtilidad: " + utility + "\n\nSituación de uso: " + usage,
+            function, utility, usage);
+        interactable.SetInteractionOccluder(interactionOccluder);
+        FitColliderToVisiblePart(part, 0.01f);
     }
 
     private static void RegisterSeat(Transform part)
@@ -261,7 +285,7 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
     }
 
 
-    private static void RegisterDifferentialLock(Transform part)
+    private static void RegisterDifferentialLock(Transform part, Collider interactionOccluder)
     {
         // El manual disponible no describe el procedimiento, por lo que la ficha limita su afirmación al nombre del control.
         Interactable interactable = GetOrAddInteractable(part);
@@ -270,10 +294,11 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
             "Control asociado al bloqueo del diferencial.",
             "Permite accionar el control identificado como bloqueo del diferencial.",
             "El manual disponible no especifica la situación de uso de este pedal.");
-        FitColliderToVisiblePart(part);
+        interactable.SetInteractionOccluder(interactionOccluder);
+        FitColliderToVisiblePart(part, 0.01f);
     }
 
-    private static void RegisterBrake(Transform part, string displayName)
+    private static void RegisterBrake(Transform part, string displayName, Collider interactionOccluder)
     {
         // Cada pedal conserva nombre lateral y comparte información basada en el manual.
         Interactable interactable = GetOrAddInteractable(part);
@@ -283,7 +308,8 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         string utility = "Permite frenar el tractor mediante el pedal " + side + ".";
         const string usage = "Se pisa para frenar y se suelta para liberar el frenado. Durante la conducción, evitar el frenado de emergencia y no apoyar el pie sobre los pedales. En carretera, bloquear juntos los pedales izquierdo y derecho.";
         interactable.Configure(displayName, description, function, utility, usage);
-        FitColliderToVisiblePart(part);
+        interactable.SetInteractionOccluder(interactionOccluder);
+        FitColliderToVisiblePart(part, 0.01f);
     }
 
     private static Interactable GetOrAddInteractable(Transform part)
@@ -332,7 +358,29 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         meshCollider.enabled = true;
     }
 
-    private static void FitColliderToVisiblePart(Transform host)
+    private static void NarrowBrakeHitbox(Transform[] transforms, string exactName)
+    {
+        // Los dos frenos están separados en X, pero sus cajas completas se solapaban 6,5 cm.
+        // Reduce solo el ancho lateral de la zona de interacción; no toca la colisión del modelo.
+        Transform brake = FindExactTransform(transforms, exactName);
+        if (brake == null) return;
+
+        BoxCollider collider = brake.GetComponent<BoxCollider>();
+        if (collider == null) return;
+        if (Mathf.Abs(Vector3.Dot(brake.right, Vector3.right)) < 0.95f)
+        {
+            Debug.LogWarning("No se ajustó el ancho de selección del freno porque el eje local X ya no coincide con el eje lateral del tractor.", brake);
+            return;
+        }
+
+        float localScale = Mathf.Max(0.001f, Mathf.Abs(brake.lossyScale.x));
+        collider.size = new Vector3(
+            Mathf.Min(collider.size.x, BrakeHitboxLateralWidth / localScale),
+            collider.size.y,
+            collider.size.z);
+    }
+
+    private static void FitColliderToVisiblePart(Transform host, float minimumHitThickness = MinimumHitThickness)
     {
         // Calcula límites locales de todos los renderers hijos y crea una caja seleccionable ajustada.
         Renderer[] renderers = host.GetComponentsInChildren<Renderer>(true);
@@ -390,13 +438,26 @@ public sealed class PrototypePedalInteractionSetup : MonoBehaviour
         if (collider == null) collider = host.gameObject.AddComponent<BoxCollider>();
 
         Vector3 padding = new Vector3(
-            MinimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.x)),
-            MinimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.y)),
-            MinimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.z)));
+            minimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.x)),
+            minimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.y)),
+            minimumHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.z)));
         collider.center = (minimum + maximum) * 0.5f;
         collider.size = maximum - minimum + padding;
         collider.enabled = true;
         collider.isTrigger = true;
+    }
+
+    private static Collider FindSeatCollider(Transform[] transforms)
+    {
+        // Autoriza que los mandos del puesto se seleccionen a través del collider exacto del asiento.
+        foreach (Transform candidate in transforms)
+        {
+            Interactable interactable = candidate.GetComponent<Interactable>();
+            if (interactable == null || interactable.DisplayName != "Asiento del conductor") continue;
+            return candidate.GetComponent<Collider>();
+        }
+
+        return null;
     }
 
     private static Transform FindExactTransform(Transform[] transforms, string exactName)

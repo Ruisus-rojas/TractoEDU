@@ -101,7 +101,7 @@ public sealed class PrototypeInteractionHUD : MonoBehaviour
 
     public void ShowSideOverview(string sideName)
     {
-        // Deja visible solo la indicación de uso mientras se apuntan las palancas del lado elegido.
+        // Deja visible solo la indicación de uso mientras se apuntan las piezas del lado elegido.
         isInspecting = true;
         if (informationPanel != null) informationPanel.SetActive(false);
         if (nameText != null) nameText.text = string.Empty;
@@ -109,7 +109,7 @@ public sealed class PrototypeInteractionHUD : MonoBehaviour
         if (hoverNameLabel != null) hoverNameLabel.gameObject.SetActive(false);
         if (exitPromptLabel != null)
         {
-            exitPromptLabel.text = "Vista " + sideName + ": apunta a una palanca y haz clic · Q para volver";
+            exitPromptLabel.text = "Vista " + sideName + ": apunta a una pieza y haz clic · Q para volver";
             exitPromptLabel.gameObject.SetActive(true);
         }
     }

@@ -74,7 +74,8 @@ public sealed class Interactable : MonoBehaviour
             }
         }
 
-        CreateOutlineVisuals();
+        // Las copias del contorno se crean solo cuando el jugador apunta a esta pieza.
+        // Así, el tractor no duplica todas sus mallas al arrancar la escena.
     }
 
     private void LateUpdate()
@@ -128,25 +129,27 @@ public sealed class Interactable : MonoBehaviour
 
     public void SetAdditionalRenderers(params Renderer[] renderers)
     {
-        // Reemplaza las mallas asociadas y reconstruye el contorno si ya estamos en Play Mode.
+        // Reemplaza las mallas asociadas e invalida el contorno para regenerarlo al enfocarlo.
         additionalRenderers = renderers ?? System.Array.Empty<Renderer>();
         if (!Application.isPlaying) return;
 
+        bool wasHighlighted = isHighlighted;
         SetHighlighted(false);
         DestroyOutlineVisuals();
-        CreateOutlineVisuals();
+        if (wasHighlighted) SetHighlighted(true);
     }
 
     public void SetOutlineMaterial(Material material)
     {
         // Cambiar el material requiere regenerar las copias visuales del contorno.
         if (outlineMaterial == material) return;
+        bool wasHighlighted = isHighlighted;
         SetHighlighted(false);
         outlineMaterial = material;
         if (Application.isPlaying)
         {
             DestroyOutlineVisuals();
-            CreateOutlineVisuals();
+            if (wasHighlighted) SetHighlighted(true);
         }
     }
 
@@ -154,6 +157,10 @@ public sealed class Interactable : MonoBehaviour
     {
         // El resaltado se dibuja habilitando/deshabilitando los renderers duplicados.
         if (highlighted && outlineMaterial == null) return;
+
+        // Genera el contorno al primer enfoque, no para todas las piezas durante Awake.
+        if (highlighted && !outlinesCreated && Application.isPlaying)
+            CreateOutlineVisuals();
 
         // Algunos componentes reciben sus mallas después de Awake; en ese caso el primer
         // enfoque vuelve a buscar los renderers para que el contorno no se quede vacío.
