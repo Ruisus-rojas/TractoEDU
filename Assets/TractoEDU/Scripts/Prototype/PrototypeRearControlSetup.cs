@@ -6,7 +6,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
 {
     // Grosor extra mínimo para que las cajas finas también se puedan seleccionar con el retículo.
     private const float MinimumWorldHitThickness = 0.05f;
-
+    private const float ShifterLateralHitboxWidth = 0.05f;
     private void Start()
     {
         // Busca el tractor y registra sus controles con los nombres del modelo nuevo.
@@ -60,14 +60,25 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
             "Selecciona la marcha principal entre 1, 2, 3 y 4.",
             "Permite elegir una marcha siguiendo el patrón 1, 2, 3 y 4 marcado junto a la palanca.",
             "Se opera después de pisar el embrague; para arrancar, ambas palancas deben estar en punto muerto.",
-            seatCollider);
+            seatCollider, false, 0.01f);
 
         RegisterNamedControl(modelTransforms, "Palanca_secundaria_de_cambios",
             "Palanca secundaria de cambios",
             "Selecciona el rango indicado por el patrón M-L-R-H del modelo.",
             "Permite elegir un rango de transmisión según el patrón marcado junto a la palanca.",
             "Se opera después de pisar el embrague; para arrancar, ambas palancas deben estar en punto muerto.",
-            seatCollider);
+            seatCollider, false, 0.01f);
+        NarrowShifterHitbox(modelTransforms, "Palanca_principal_de_cambios");
+        NarrowShifterHitbox(modelTransforms, "Palanca_secundaria_de_cambios");
+
+        // El modelo dejó esta empuñadura azul con nombre genérico y sin interacción.
+        // Se hace seleccionable sin atribuirle una función que no se ha podido confirmar.
+        RegisterNamedControl(modelTransforms, "PALANCA_NOMBRE_DESCONOCIDO",
+            "Palanca azul (función por confirmar)",
+            "El modelo contiene esta palanca azul, pero la documentación disponible no permite identificar su función técnica.",
+            "Función no confirmada; se conserva como pieza independiente para su identificación.",
+            "La situación de uso queda pendiente de confirmar con el manual o la referencia del modelo.",
+            seatCollider, false, 0.015f);
 
         // Estas cuatro piezas del modelo se reconocen como controles de ajuste, pero la documentación
         // incluida no indica sus posiciones ni la secuencia de operación; se evita inventar instrucciones.
@@ -91,7 +102,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
             seatCollider);
     }
 
-    private void RegisterNamedControl(Transform[] modelTransforms, string exactName, string displayName, string function, string utility, string usage, Collider interactionOccluder = null, bool fitColliderToWorldBounds = false)
+    private void RegisterNamedControl(Transform[] modelTransforms, string exactName, string displayName, string function, string utility, string usage, Collider interactionOccluder = null, bool fitColliderToWorldBounds = false, float minimumWorldHitThickness = MinimumWorldHitThickness)
     {
         // Registra una pieza de una sola malla; puede autorizar una obstrucción concreta o recalcular el collider.
         Transform part = FindExactTransform(modelTransforms, exactName);
@@ -108,7 +119,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
             return;
         }
 
-        RegisterControl(part, displayName, function, utility, usage, interactionOccluder, new[] { renderer }, renderer);
+        RegisterControl(part, displayName, function, utility, usage, interactionOccluder, new[] { renderer }, minimumWorldHitThickness, renderer);
         if (fitColliderToWorldBounds)
         {
             BoxCollider collider = part.GetComponent<BoxCollider>();
@@ -116,7 +127,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
         }
     }
 
-    private static void RegisterControl(Transform colliderHost, string displayName, string function, string utility, string usage, Collider interactionOccluder, Renderer[] colliderRenderers, params Renderer[] renderers)
+    private static void RegisterControl(Transform colliderHost, string displayName, string function, string utility, string usage, Collider interactionOccluder, Renderer[] colliderRenderers, float minimumWorldHitThickness, params Renderer[] renderers)
     {
         // Reutiliza/añade Interactable, guarda la ficha y asegura que haya una caja trigger seleccionable.
         Interactable interactable = colliderHost.GetComponent<Interactable>();
@@ -139,7 +150,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
         }
 
         collider.isTrigger = true;
-        FitColliderToRenderers(collider, colliderHost, colliderRenderers);
+        FitColliderToRenderers(collider, colliderHost, colliderRenderers, minimumWorldHitThickness);
     }
 
     private static Collider FindSeatCollider(Transform[] modelTransforms)
@@ -155,7 +166,7 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
         return null;
     }
 
-    private static void FitColliderToRenderers(BoxCollider collider, Transform host, Renderer[] renderers)
+    private static void FitColliderToRenderers(BoxCollider collider, Transform host, Renderer[] renderers, float minimumWorldHitThickness)
     {
         // Convierte las esquinas de límites locales de las mallas al espacio del objeto que porta la caja.
         Vector3 minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
@@ -176,9 +187,9 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
         }
 
         Vector3 localPadding = new Vector3(
-            MinimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.x)),
-            MinimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.y)),
-            MinimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.z)));
+            minimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.x)),
+            minimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.y)),
+            minimumWorldHitThickness / Mathf.Max(0.001f, Mathf.Abs(host.lossyScale.z)));
         collider.center = (minimum + maximum) * 0.5f;
         collider.size = maximum - minimum + localPadding;
         collider.enabled = true;
@@ -207,6 +218,27 @@ public sealed class PrototypeRearControlSetup : MonoBehaviour
         collider.center = (minimum + maximum) * 0.5f;
         collider.size = maximum - minimum;
         collider.enabled = true;
+    }
+
+    private void NarrowShifterHitbox(Transform[] modelTransforms, string exactName)
+    {
+        // Reduce el grosor lateral de la caja completa sin quitar la zona seleccionable del cuerpo.
+        Transform shifter = FindExactTransform(modelTransforms, exactName);
+        if (shifter == null) return;
+
+        BoxCollider collider = shifter.GetComponent<BoxCollider>();
+        if (collider == null) return;
+        if (Mathf.Abs(Vector3.Dot(shifter.up, Vector3.right)) < 0.95f)
+        {
+            Debug.LogWarning("No se ajustó el ancho de selección de la palanca porque su eje local Y ya no coincide con el eje lateral del tractor.", shifter);
+            return;
+        }
+
+        float lateralScale = Mathf.Max(0.001f, Mathf.Abs(shifter.lossyScale.y));
+        collider.size = new Vector3(
+            collider.size.x,
+            Mathf.Min(collider.size.y, ShifterLateralHitboxWidth / lateralScale),
+            collider.size.z);
     }
 
     private static Transform FindExactTransform(Transform[] transforms, string exactName)

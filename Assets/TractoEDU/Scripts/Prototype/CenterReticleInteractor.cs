@@ -272,6 +272,7 @@ public sealed class CenterReticleInteractor : MonoBehaviour
     {
         return candidate != null &&
                (candidate.DisplayName.StartsWith("Palanca", StringComparison.OrdinalIgnoreCase) ||
+                candidate.DisplayName.StartsWith("Pedal ", StringComparison.OrdinalIgnoreCase) ||
                 candidate.DisplayName.StartsWith("Control de velocidad de descenso", StringComparison.OrdinalIgnoreCase));
     }
 

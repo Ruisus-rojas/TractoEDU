@@ -32,6 +32,7 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
     private float yaw;
     private float pitch;
     private bool cursorCaptured;
+    private bool ignoreNextMouseDelta;
     private bool isPaused;
     private bool dashboardFocusActive;
     private bool sideFocusActive;
@@ -49,9 +50,6 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
     private float inspectionSmoothTime;
     private Vector3 savedLocalPosition;
     private Quaternion savedLocalRotation;
-    private bool savedCursorCaptured;
-    private CursorLockMode savedCursorLockMode;
-    private bool savedCursorVisible;
 
     public bool IsInspectionActive => inspectionActive;
     public bool IsDashboardFocusActive => dashboardFocusActive;
@@ -115,6 +113,11 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Si Windows o Unity sueltan el cursor al volver a la ventana, vuelve a capturarlo durante exploración.
+        if (cursorCaptured && !isPaused && !inspectionActive && Application.isFocused &&
+            (Cursor.lockState != CursorLockMode.Locked || Cursor.visible))
+            SetCursorCaptured(true);
+
         // La inspección tiene prioridad; en pausa no se actualiza la vista.
         if (inspectionActive)
         {
@@ -127,9 +130,14 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
         Mouse mouse = Mouse.current;
         if (cursorCaptured && mouse != null && Application.isFocused)
         {
-            Vector2 mouseDelta = mouse.delta.ReadValue();
-            yaw += mouseDelta.x * sensitivity;
-            pitch = Mathf.Clamp(pitch - mouseDelta.y * sensitivity, minimumPitch, maximumPitch);
+            if (ignoreNextMouseDelta)
+                ignoreNextMouseDelta = false;
+            else
+            {
+                Vector2 mouseDelta = mouse.delta.ReadValue();
+                yaw += mouseDelta.x * sensitivity;
+                pitch = Mathf.Clamp(pitch - mouseDelta.y * sensitivity, minimumPitch, maximumPitch);
+            }
         }
 
         if (playerRoot != null) playerRoot.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -185,9 +193,6 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
 
         savedLocalPosition = transform.localPosition;
         savedLocalRotation = transform.localRotation;
-        savedCursorCaptured = cursorCaptured;
-        savedCursorLockMode = Cursor.lockState;
-        savedCursorVisible = Cursor.visible;
     }
 
     public void EndInspection()
@@ -201,9 +206,8 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
         inspectionTarget = null;
         transform.localPosition = savedLocalPosition;
         transform.localRotation = savedLocalRotation;
-        cursorCaptured = savedCursorCaptured;
-        Cursor.lockState = savedCursorLockMode;
-        Cursor.visible = savedCursorVisible;
+        // Al cerrar la ficha se vuelve al modo de exploración con el puntero capturado.
+        SetCursorCaptured(!isPaused);
     }
 
     public void SetPaused(bool paused)
@@ -410,6 +414,11 @@ public sealed class PrototypeFirstPersonCameraController : MonoBehaviour
         cursorCaptured = captured;
         Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !captured;
+
+        if (captured && Mouse.current != null)
+            ignoreNextMouseDelta = true;
+        else if (!captured)
+            ignoreNextMouseDelta = false;
     }
 
     public void Configure(float height, float fov, float initialPitch)
